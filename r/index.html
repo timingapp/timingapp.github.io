@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<!--
+  PÁGINA DE UNA RUTINA COMPARTIDA (etapa 7).
+  Se abre cuando alguien toca un enlace https://timingapp.github.io/r/#1… y NO tiene la app
+  (si la tiene, Android abre la app directamente y esta página ni se ve).
+
+  La rutina va en el "fragmento" (lo de después de #). El navegador nunca lo envía a GitHub:
+  esta página lo lee en el propio móvil, con JavaScript, para mostrar el nombre de la rutina.
+  No guarda nada, no tiene base de datos ni cookies.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rutina compartida · Timing</title>
+<!-- La "tarjeta" que muestran WhatsApp, Telegram… al pegar el enlace: así dice Timing, no solo la dirección. -->
+<meta property="og:site_name" content="Timing">
+<meta property="og:title" content="Te compartieron una rutina de Timing">
+<meta property="og:description" content="Tócalo para abrirla en la app Timing y guardarla en tus rutinas.">
+<meta property="og:type" content="website">
+<style>
+  :root { --fondo:#0D1015; --sup:#161A21; --sup2:#1F242D; --texto:#F3F5F8; --suave:#A3ACB9; --verde:#34D17A; --sobre:#06210F; --linea:#2E3541; }
+  @media (prefers-color-scheme: light) { :root { --fondo:#F4F5F7; --sup:#FFFFFF; --sup2:#ECEEF2; --texto:#14181F; --suave:#5B6472; --verde:#1FA35B; --sobre:#FFFFFF; --linea:#DDE1E7; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--fondo); color:var(--texto); }
+  main { max-width:460px; margin:0 auto; padding:32px 20px 48px; }
+  .etiqueta { color:var(--verde); font-size:13px; font-weight:600; }
+  h1 { font-size:30px; margin:6px 0 4px; line-height:1.15; overflow-wrap:anywhere; }
+  .detalle { color:var(--suave); margin:0 0 20px; }
+  ul { list-style:none; padding:0; margin:0 0 24px; display:grid; gap:8px; }
+  li { background:var(--sup); border:1px solid var(--linea); border-radius:14px; padding:12px 14px; display:flex; justify-content:space-between; gap:12px; }
+  li span:last-child { color:var(--suave); white-space:nowrap; }
+  li.dentro { margin-left:20px; }
+  a.boton { display:block; text-align:center; text-decoration:none; font-weight:700; font-size:17px; border-radius:16px; padding:16px; margin-top:10px; }
+  .principal { background:var(--verde); color:var(--sobre); }
+  .secundario { background:var(--sup2); color:var(--texto); }
+  .nota { color:var(--suave); font-size:14px; margin-top:20px; line-height:1.45; }
+  .oculto { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <div class="etiqueta" id="etiqueta">Te compartieron una rutina</div>
+  <h1 id="nombre">Rutina</h1>
+  <p class="detalle" id="detalle"></p>
+  <ul id="tarjetas"></ul>
+  <a class="boton principal oculto" id="abrir" href="#">Abrir en la app</a>
+  <a class="boton secundario" id="tienda" href="https://play.google.com/store/apps/details?id=com.koalargb.temporizador">Conseguir la app en Google Play</a>
+  <p class="nota" id="nota">Timing es una app de Android para entrenar con timers, series y rondas. Instálala y vuelve a tocar el enlace para guardar esta rutina.</p>
+</main>
+<script>
+(function () {
+  "use strict";
+  var PAQUETE = "com.koalargb.temporizador";
+  var TIENDA = "https://play.google.com/store/apps/details?id=" + PAQUETE;
+
+  // Textos en español o inglés según el idioma del navegador.
+  var en = !/^es\b/i.test(navigator.language || "es");
+  var T = en ? {
+    etiqueta: "Someone shared a routine with you", abrir: "Open in the app", tienda: "Get the app on Google Play",
+    nota: "Timing is an Android app to train with timers, sets and rounds. Install it and tap the link again to save this routine.",
+    tarjetas: function (n) { return n + (n === 1 ? " card" : " cards"); }, error: "This link is incomplete. Ask them to send it again.",
+    tipos: { cronometro: "Stopwatch", temporizador: "Timer", contador: "Counter", subrutina: "Subroutine" }
+  } : {
+    etiqueta: "Te compartieron una rutina", abrir: "Abrir en la app", tienda: "Conseguir la app en Google Play",
+    nota: "Timing es una app de Android para entrenar con timers, series y rondas. Instálala y vuelve a tocar el enlace para guardar esta rutina.",
+    tarjetas: function (n) { return n + (n === 1 ? " tarjeta" : " tarjetas"); }, error: "El enlace está incompleto. Pide que te lo vuelvan a enviar.",
+    tipos: { cronometro: "Cronómetro", temporizador: "Temporizador", contador: "Contador", subrutina: "Subrutina" }
+  };
+  if (en) document.documentElement.lang = "en";
+  function poner(id, texto) { document.getElementById(id).textContent = texto; }
+  poner("etiqueta", T.etiqueta); poner("abrir", T.abrir); poner("tienda", T.tienda); poner("nota", T.nota);
+
+  // El código: lo de después de "#". Empieza por "1" (la versión del formato).
+  var codigo = decodeURIComponent(location.hash.replace(/^#/, "")).replace(/\s+/g, "");
+  if (!codigo) { poner("detalle", T.error); return; }
+
+  // En Android, "Abrir en la app" usa un enlace intent:// que abre la app si está instalada y,
+  // si no, vuelve a Google Play. El código va en "?d=" porque en un intent:// el "#" ya se usa.
+  if (/Android/i.test(navigator.userAgent)) {
+    var abrir = document.getElementById("abrir");
+    abrir.href = "intent://" + location.host + "/r/?d=" + encodeURIComponent(codigo) +
+      "#Intent;scheme=https;package=" + PAQUETE + ";S.browser_fallback_url=" + encodeURIComponent(TIENDA) + ";end";
+    abrir.classList.remove("oculto");
+  }
+
+  // Leer el nombre y las tarjetas: Base64 "para URL" → bytes → descomprimir (deflate-raw) → JSON.
+  // Es lo mismo que hace la app en motor/Compartir.kt, pero al revés.
+  if (codigo.charAt(0) !== "1" || typeof DecompressionStream === "undefined") return;
+  try {
+    var b64 = codigo.slice(1).replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var flujo = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    new Response(flujo).text().then(function (texto) {
+      var rutina = JSON.parse(texto);
+      document.title = rutina.nombre + " · Timing";
+      poner("nombre", rutina.nombre);
+      var lista = document.getElementById("tarjetas");
+      var n = (rutina.tarjetas || []).length;
+      poner("detalle", T.tarjetas(n));
+      function fila(t, dentro) {
+        var li = document.createElement("li");
+        if (dentro) li.className = "dentro";
+        var a = document.createElement("span"); a.textContent = t.nombre || "";
+        var b = document.createElement("span"); b.textContent = T.tipos[t.tipo] || "";
+        li.appendChild(a); li.appendChild(b); lista.appendChild(li);
+      }
+      (rutina.tarjetas || []).forEach(function (t) {
+        fila(t, false);
+        if (t.tipo === "subrutina") (t.tarjetas || []).forEach(function (s) { fila(s, true); });
+      });
+    }).catch(function () { poner("detalle", T.error); });
+  } catch (e) { poner("detalle", T.error); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.koalargb.temporizador",
+      "sha256_cert_fingerprints": ["B4:5D:20:F1:01:5C:04:12:44:B5:4C:7E:56:A3:FA:9B:47:6E:69:E8:67:12:0D:6D:89:3E:D2:F7:99:F3:9B:6C"]
+    }
+  }
+]
